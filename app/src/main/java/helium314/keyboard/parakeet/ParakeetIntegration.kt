@@ -55,7 +55,13 @@ object ParakeetIntegration {
 
         override fun onError(message: String) {
             android.util.Log.d("ParakeetDBG", "error: $message")
-            ime.suggestionStripView?.onParakeetMessage(message)
+            val resId = when (message) {
+                "Parakeet model not installed" -> R.string.parakeet_no_model
+                "No speech detected" -> R.string.parakeet_no_speech
+                else -> null
+            }
+            val text = if (resId != null) ime.getString(resId) else message
+            Toast.makeText(ime, text, Toast.LENGTH_SHORT).show()
         }
     }
 }

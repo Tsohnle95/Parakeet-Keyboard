@@ -11,6 +11,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -19,7 +20,6 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -557,81 +557,29 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // ---- Parakeet in-keyboard dictation (see helium314.keyboard.parakeet) ----
 
     private val parakeetStopIcon: Drawable? by lazy { ContextCompat.getDrawable(context, R.drawable.ic_parakeet_stop) }
-    private val parakeetStatusView = TextView(context, null, R.attr.suggestionWordStyle).apply {
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-        gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
-        ellipsize = TextUtils.TruncateAt.END
-        maxLines = 1
-        visibility = View.GONE
-        isClickable = true
-        setOnClickListener { ParakeetVoiceController.stop() }
-    }
     private val parakeetPulses = HashMap<ImageButton, ObjectAnimator>()
-    private var suggestionsStripWasVisible = true
-    private var parakeetMessageToken = 0
+    private val parakeetOriginalBackgrounds = HashMap<ImageButton, Drawable?>()
+    private val parakeetOriginalTints = HashMap<ImageButton, ColorStateList?>()
+    private val parakeetRecordingTint = ColorStateList.valueOf(0xFFE5484D.toInt())
 
     init {
-        val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
-        wrapper.addView(parakeetStatusView, wrapper.indexOfChild(pinnedKeys))
-        post {
-            forEachVoiceKey { key ->
-                val loc = IntArray(2)
-                key.getLocationOnScreen(loc)
-                android.util.Log.d("ParakeetDBG", "voice key bounds: x=${loc[0]} y=${loc[1]} w=${key.width} h=${key.height} tag=${key.tag}")
-            }
-        }
+        // keep suggestion text clear of the pinned voice key
+        suggestionsStrip.setPadding(0, 0, (6 * resources.displayMetrics.density).toInt(), 0)
     }
 
     fun onParakeetState(state: ParakeetVoiceController.State, elapsedSeconds: Int) {
-        when (state) {
-            ParakeetVoiceController.State.IDLE -> {
-                setParakeetStatus(null)
-                setVoiceKeysRecording(false)
-            }
-            ParakeetVoiceController.State.LISTENING -> {
-                val elapsed = (elapsedSeconds / 60).toString() + ":" + (elapsedSeconds % 60).toString().padStart(2, '0')
-                setParakeetStatus(context.getString(R.string.parakeet_listening) + "  " + elapsed)
-                setVoiceKeysRecording(true)
-            }
-            ParakeetVoiceController.State.TRANSCRIBING -> {
-                setParakeetStatus(context.getString(R.string.parakeet_transcribing))
-                setVoiceKeysRecording(false)
-            }
-        }
-    }
-
-    fun onParakeetMessage(message: String) {
-        setParakeetStatus(message)
-        setVoiceKeysRecording(false)
-        val token = ++parakeetMessageToken
-        postDelayed({
-            if (token == parakeetMessageToken && ParakeetVoiceController.state == ParakeetVoiceController.State.IDLE) {
-                setParakeetStatus(null)
-            }
-        }, 1500)
-    }
-
-    private fun setParakeetStatus(text: CharSequence?) {
-        if (text == null) {
-            if (parakeetStatusView.visibility == View.VISIBLE) {
-                parakeetStatusView.visibility = View.GONE
-                if (suggestionsStripWasVisible) suggestionsStrip.isVisible = true
-            }
-        } else {
-            if (parakeetStatusView.visibility != View.VISIBLE) {
-                suggestionsStripWasVisible = suggestionsStrip.isVisible
-                suggestionsStrip.visibility = View.GONE
-                parakeetStatusView.visibility = View.VISIBLE
-            }
-            parakeetStatusView.text = text
-        }
+        setVoiceKeysRecording(state == ParakeetVoiceController.State.LISTENING)
     }
 
     private fun setVoiceKeysRecording(recording: Boolean) {
         forEachVoiceKey { key ->
             if (recording) {
                 if (!parakeetPulses.containsKey(key)) {
+                    parakeetOriginalBackgrounds[key] = key.background
+                    parakeetOriginalTints[key] = key.imageTintList
                     key.setImageDrawable(parakeetStopIcon)
+                    key.imageTintList = parakeetRecordingTint
+                    key.background = createParakeetGlow()
                     key.contentDescription = context.getString(R.string.parakeet_stop_description)
                     parakeetPulses[key] = ObjectAnimator.ofFloat(key, View.ALPHA, 1f, 0.35f).apply {
                         duration = 500
@@ -643,10 +591,19 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             } else {
                 parakeetPulses.remove(key)?.cancel()
                 key.alpha = 1f
+                key.imageTintList = parakeetOriginalTints.remove(key)
+                key.background = parakeetOriginalBackgrounds.remove(key)
                 key.setImageDrawable(KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context))
                 key.contentDescription = ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
             }
         }
+    }
+
+    private fun createParakeetGlow(): Drawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        gradientType = GradientDrawable.RADIAL_GRADIENT
+        colors = intArrayOf(0x59E5484D, Color.TRANSPARENT)
+        gradientRadius = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height) / 1.5f
     }
 
     private fun forEachVoiceKey(action: (ImageButton) -> Unit) {

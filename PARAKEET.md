@@ -21,13 +21,14 @@ Existing HeliBoard features (autocorrect, suggestions, dictionaries, themes, lay
 
 ## Behavior
 
-- Mic key tap -> start listening. The key becomes a rounded stop icon that pulses; the strip
-  swaps suggestions for `Listening… m:ss`; the whole strip (and the mic key) stops on tap.
-- Tap again (or wait for the 60 s cap) -> `Transcribing…` -> text is inserted at the cursor
-  (committed with a trailing space) and suggestions come back.
+- Mic key tap -> start listening. The mic key itself becomes the indicator: it turns into a
+  **red stop square with a pulsing red glow** (no popup, no status text anywhere).
+- Tap it again (or wait for the 60 s cap) -> transcribe -> text is inserted at the cursor
+  (committed with a trailing space).
 - Recording is cancelled automatically if the input view closes (app switch, keyboard switch).
 - If the mic permission is missing or the model isn't installed, the key falls back to the
   stock behavior (`switchToShortcutIme`) and shows a toast.
+- Errors (e.g. no speech detected) surface as toasts, never as text in the suggestion strip.
 
 ## Verified on the phone (2026-10-12)
 

@@ -118,7 +118,11 @@ object ParakeetVoiceController {
             try {
                 while (mySession == session && state == State.LISTENING) {
                     val n = record.read(buffer, 0, buffer.size)
-                    if (n < 0) throw IllegalStateException("AudioRecord.read failed: $n")
+                    if (n < 0) {
+                        // a deliberately stopped AudioRecord reports an error on the pending read
+                        if (state == State.LISTENING) throw IllegalStateException("AudioRecord.read failed: $n")
+                        break
+                    }
                     if (n == 0) continue
                     val samples = FloatArray(n) { buffer[it] / 32768.0f }
                     if (!cap.retain(samples)) stop() // 60 s cap: stop and transcribe what we have
@@ -156,12 +160,13 @@ object ParakeetVoiceController {
         }
     }
 
-    /** Stops capture; decoding and result delivery continue asynchronously. */
+    /** Stops capture; decoding and result delivery continue asynchronously. Safe from any thread. */
     fun stop() {
         if (state != State.LISTENING) return
         state = State.TRANSCRIBING
         capture?.record?.let { runCatching { it.stop() } }
-        listener?.onStateChanged(State.TRANSCRIBING, elapsedSeconds())
+        val elapsed = elapsedSeconds()
+        main.post { listener?.onStateChanged(State.TRANSCRIBING, elapsed) }
     }
 
     /** Aborts everything; no result is delivered. Safe to call when idle. */

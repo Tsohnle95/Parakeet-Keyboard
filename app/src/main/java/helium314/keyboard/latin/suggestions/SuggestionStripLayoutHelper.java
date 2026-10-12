@@ -554,7 +554,7 @@ final class SuggestionStripLayoutHelper {
         final boolean hasUnderlineStyle = hasStyleSpan(text, UNDERLINE_SPAN);
         // TextUtils.ellipsize erases any span object existed after ellipsized point.
         // We have to restore these spans afterward.
-        final CharSequence ellipsizedText = TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.MIDDLE);
+        final CharSequence ellipsizedText = TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END);
         if (!hasBoldStyle && !hasUnderlineStyle) {
             return ellipsizedText;
         }
