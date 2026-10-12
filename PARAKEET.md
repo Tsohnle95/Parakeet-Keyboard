@@ -39,7 +39,9 @@ Existing HeliBoard features (autocorrect, suggestions, dictionaries, themes, lay
   text inserted. Verified with speech played at the phone: 8 s of audio decoded in ~2.2 s with
   a warm model; first (cold) decode takes a few seconds extra while the ~600 MB int8 model
   loads into memory (~1 GB RSS under load, 2 CPU threads).
-- Silence correctly yields `No speech detected`; the 60 s cap path is in place.
+- Silence correctly yields `No speech detected`; the 60 s cap was verified live: it stops,
+  transcribes the full buffer and inserts the text (fixed a threading bug where the cap path
+  errored out instead).
 
 ## Model setup (on the phone)
 
