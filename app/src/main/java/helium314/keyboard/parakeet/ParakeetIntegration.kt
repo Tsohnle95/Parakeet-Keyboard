@@ -15,17 +15,23 @@ import helium314.keyboard.latin.R
  * to the system-provided voice input (switchToShortcutIme).
  */
 object ParakeetIntegration {
+    private const val TAG = "ParakeetDBG"
+
     @JvmStatic
     fun onVoiceKeyPressed(ime: LatinIME): Boolean {
         val context = ime.applicationContext
+        android.util.Log.d(TAG, "voice key pressed; state=${ParakeetVoiceController.state}")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.d(TAG, "no permission -> fallback")
             Toast.makeText(ime, ime.getString(R.string.parakeet_no_permission), Toast.LENGTH_SHORT).show()
             return false
         }
         if (!ParakeetModelManager.isModelReady(context)) {
+            android.util.Log.d(TAG, "model missing -> fallback")
             Toast.makeText(ime, ime.getString(R.string.parakeet_no_model), Toast.LENGTH_SHORT).show()
             return false
         }
+        android.util.Log.d(TAG, "toggling controller")
         ParakeetVoiceController.toggle(context, listener(ime))
         return true
     }
@@ -38,14 +44,17 @@ object ParakeetIntegration {
 
     private fun listener(ime: LatinIME) = object : ParakeetVoiceController.Listener {
         override fun onStateChanged(state: ParakeetVoiceController.State, elapsedSeconds: Int) {
+            android.util.Log.d("ParakeetDBG", "state=$state elapsed=$elapsedSeconds strip=${ime.suggestionStripView != null}")
             ime.suggestionStripView?.onParakeetState(state, elapsedSeconds)
         }
 
         override fun onResult(text: String) {
+            android.util.Log.d("ParakeetDBG", "result: ${text.length} chars")
             ime.onTextInput("$text ")
         }
 
         override fun onError(message: String) {
+            android.util.Log.d("ParakeetDBG", "error: $message")
             ime.suggestionStripView?.onParakeetMessage(message)
         }
     }

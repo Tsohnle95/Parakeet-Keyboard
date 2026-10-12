@@ -29,6 +29,17 @@ Existing HeliBoard features (autocorrect, suggestions, dictionaries, themes, lay
 - If the mic permission is missing or the model isn't installed, the key falls back to the
   stock behavior (`switchToShortcutIme`) and shows a toast.
 
+## Verified on the phone (2026-10-12)
+
+- Mic key is pinned into the suggestion strip and visible out of the box. (Upstream hides it
+  unless a system shortcut IME is configured — that gate was removed in this fork,
+  `InputAttributes.java`.)
+- End-to-end: tap mic -> `Listening… 0:01` + pulsing stop icon -> tap stop -> transcribe ->
+  text inserted. Verified with speech played at the phone: 8 s of audio decoded in ~2.2 s with
+  a warm model; first (cold) decode takes a few seconds extra while the ~600 MB int8 model
+  loads into memory (~1 GB RSS under load, 2 CPU threads).
+- Silence correctly yields `No speech detected`; the 60 s cap path is in place.
+
 ## Model setup (on the phone)
 
 The keyboard expects the model where the original Parakeet Voice app kept it, but in **this**

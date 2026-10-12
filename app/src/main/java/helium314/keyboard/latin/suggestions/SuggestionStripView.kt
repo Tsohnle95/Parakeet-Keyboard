@@ -573,6 +573,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     init {
         val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
         wrapper.addView(parakeetStatusView, wrapper.indexOfChild(pinnedKeys))
+        post {
+            forEachVoiceKey { key ->
+                val loc = IntArray(2)
+                key.getLocationOnScreen(loc)
+                android.util.Log.d("ParakeetDBG", "voice key bounds: x=${loc[0]} y=${loc[1]} w=${key.width} h=${key.height} tag=${key.tag}")
+            }
+        }
     }
 
     fun onParakeetState(state: ParakeetVoiceController.State, elapsedSeconds: Int) {
