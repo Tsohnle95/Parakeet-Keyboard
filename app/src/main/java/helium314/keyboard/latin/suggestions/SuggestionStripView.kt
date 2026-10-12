@@ -6,6 +6,8 @@
 package helium314.keyboard.latin.suggestions
 
 import android.annotation.SuppressLint
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
@@ -17,6 +19,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
@@ -52,6 +56,7 @@ import helium314.keyboard.latin.utils.createToolbarKey
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
 import helium314.keyboard.latin.utils.getPinnedToolbarKeys
+import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.removeFirst
 import helium314.keyboard.latin.utils.removePinnedKey
@@ -62,6 +67,7 @@ import kotlin.math.min
 import androidx.core.view.isGone
 import helium314.keyboard.latin.utils.onClickToolbarKey
 import helium314.keyboard.latin.utils.onLongClickToolbarKey
+import helium314.keyboard.parakeet.ParakeetVoiceController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -546,6 +552,99 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         (view.layoutParams as LinearLayout.LayoutParams).weight = 1f
         colors.setColor(view, ColorType.TOOL_BAR_KEY)
         colors.setBackground(view, ColorType.STRIP_BACKGROUND)
+    }
+
+    // ---- Parakeet in-keyboard dictation (see helium314.keyboard.parakeet) ----
+
+    private val parakeetStopIcon: Drawable? by lazy { ContextCompat.getDrawable(context, R.drawable.ic_parakeet_stop) }
+    private val parakeetStatusView = TextView(context, null, R.attr.suggestionWordStyle).apply {
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
+        ellipsize = TextUtils.TruncateAt.END
+        maxLines = 1
+        visibility = View.GONE
+        isClickable = true
+        setOnClickListener { ParakeetVoiceController.stop() }
+    }
+    private val parakeetPulses = HashMap<ImageButton, ObjectAnimator>()
+    private var suggestionsStripWasVisible = true
+    private var parakeetMessageToken = 0
+
+    init {
+        val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+        wrapper.addView(parakeetStatusView, wrapper.indexOfChild(pinnedKeys))
+    }
+
+    fun onParakeetState(state: ParakeetVoiceController.State, elapsedSeconds: Int) {
+        when (state) {
+            ParakeetVoiceController.State.IDLE -> {
+                setParakeetStatus(null)
+                setVoiceKeysRecording(false)
+            }
+            ParakeetVoiceController.State.LISTENING -> {
+                val elapsed = (elapsedSeconds / 60).toString() + ":" + (elapsedSeconds % 60).toString().padStart(2, '0')
+                setParakeetStatus(context.getString(R.string.parakeet_listening) + "  " + elapsed)
+                setVoiceKeysRecording(true)
+            }
+            ParakeetVoiceController.State.TRANSCRIBING -> {
+                setParakeetStatus(context.getString(R.string.parakeet_transcribing))
+                setVoiceKeysRecording(false)
+            }
+        }
+    }
+
+    fun onParakeetMessage(message: String) {
+        setParakeetStatus(message)
+        setVoiceKeysRecording(false)
+        val token = ++parakeetMessageToken
+        postDelayed({
+            if (token == parakeetMessageToken && ParakeetVoiceController.state == ParakeetVoiceController.State.IDLE) {
+                setParakeetStatus(null)
+            }
+        }, 1500)
+    }
+
+    private fun setParakeetStatus(text: CharSequence?) {
+        if (text == null) {
+            if (parakeetStatusView.visibility == View.VISIBLE) {
+                parakeetStatusView.visibility = View.GONE
+                if (suggestionsStripWasVisible) suggestionsStrip.isVisible = true
+            }
+        } else {
+            if (parakeetStatusView.visibility != View.VISIBLE) {
+                suggestionsStripWasVisible = suggestionsStrip.isVisible
+                suggestionsStrip.visibility = View.GONE
+                parakeetStatusView.visibility = View.VISIBLE
+            }
+            parakeetStatusView.text = text
+        }
+    }
+
+    private fun setVoiceKeysRecording(recording: Boolean) {
+        forEachVoiceKey { key ->
+            if (recording) {
+                if (!parakeetPulses.containsKey(key)) {
+                    key.setImageDrawable(parakeetStopIcon)
+                    key.contentDescription = context.getString(R.string.parakeet_stop_description)
+                    parakeetPulses[key] = ObjectAnimator.ofFloat(key, View.ALPHA, 1f, 0.35f).apply {
+                        duration = 500
+                        repeatMode = ValueAnimator.REVERSE
+                        repeatCount = ValueAnimator.INFINITE
+                        start()
+                    }
+                }
+            } else {
+                parakeetPulses.remove(key)?.cancel()
+                key.alpha = 1f
+                key.setImageDrawable(KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context))
+                key.contentDescription = ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
+            }
+        }
+    }
+
+    private fun forEachVoiceKey(action: (ImageButton) -> Unit) {
+        toolbar.findViewWithTag<ImageButton>(ToolbarKey.VOICE)?.let(action)
+        pinnedKeys.findViewWithTag<ImageButton>(ToolbarKey.VOICE)?.let(action)
     }
 
     companion object {

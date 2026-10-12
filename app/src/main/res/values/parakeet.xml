@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="parakeet_listening">Listening…</string>
+    <string name="parakeet_transcribing">Transcribing…</string>
+    <string name="parakeet_stop_description">Stop dictation</string>
+    <string name="parakeet_no_model">Parakeet voice model not installed</string>
+    <string name="parakeet_no_permission">Microphone permission required for voice input</string>
+</resources>

@@ -10,7 +10,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "com.parakeet.keyboard"
         minSdk = 21
         targetSdk = 37
         versionCode = 4201
@@ -124,6 +124,9 @@ dependencies {
 
     // kotlin
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+
+    // parakeet voice (on-device speech recognition)
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
 
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
