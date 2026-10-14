@@ -6,6 +6,7 @@
 
 package helium314.keyboard.keyboard;
 
+import static helium314.keyboard.keyboard.KeyboardTheme.STYLE_BRUTALIST;
 import static helium314.keyboard.keyboard.KeyboardTheme.STYLE_ROUNDED;
 
 import android.content.Context;
@@ -382,6 +383,9 @@ public class KeyboardView extends View {
         final int keyHeight = key.getHeight();
         final float centerX = keyWidth * 0.5f;
         final float centerY = keyHeight * 0.5f;
+        final boolean isBrutalist = mColors.getThemeStyle().equals(STYLE_BRUTALIST);
+        // The brutalist design has no secondary symbols on the keys, so suppress the hint letters/icons.
+        final boolean showsHints = mShowsHints && !isBrutalist;
 
         // Draw key label.
         final Keyboard keyboard = getKeyboard();
@@ -400,7 +404,7 @@ public class KeyboardView extends View {
             labelBaseline = centerY + labelCharHeight / 2.0f;
 
             // Horizontal label text alignment
-            if (key.isAlignLabelOffCenter() && mShowsHints) {
+            if (key.isAlignLabelOffCenter() && showsHints) {
                 // The label is placed off center of the key. Currently used only on "phone number" layout
                 // to have letter hints shown nicely. We don't want to align it off center if hints are off.
                 // use a non-negative number to avoid label starting left of the letter for high keyboard scale on holo phone layout
@@ -457,9 +461,9 @@ public class KeyboardView extends View {
 
         // Draw hint label.
         String hintLabel = key.getHintLabel();
-        Drawable hintIcon = (keyboard == null || !mShowsHints || hintLabel != null) ? null
+        Drawable hintIcon = (keyboard == null || !showsHints || hintLabel != null) ? null
                         : key.getHintIcon(keyboard.mIconsSet, params.mAnimAlpha);
-        if (hintLabel != null && mShowsHints) {
+        if (hintLabel != null && showsHints) {
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             paint.setColor(key.selectHintTextColor(params));
             // TODO: Should add a way to specify type face for hint letters

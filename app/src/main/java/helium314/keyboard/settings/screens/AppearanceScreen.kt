@@ -114,7 +114,14 @@ fun createAppearanceSettings(context: Context) = listOf(
             items,
             Defaults.PREF_THEME_STYLE
         ) {
-            if (it != KeyboardTheme.STYLE_HOLO) {
+            if (it == KeyboardTheme.STYLE_BRUTALIST) {
+                // pair the brutalist style with its palette + key borders so a single choice gives the full look
+                prefs.edit {
+                    putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_BRUTALIST)
+                    putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_BRUTALIST)
+                    putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+                }
+            } else if (it != KeyboardTheme.STYLE_HOLO) {
                 if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
                     prefs.edit { remove(Settings.PREF_THEME_COLORS) }
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_HOLO_WHITE)

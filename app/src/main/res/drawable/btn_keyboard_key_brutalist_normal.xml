@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Neo-brutalist key face.
+    The white fill is MULTIPLY-tinted with the theme's key colour at runtime,
+    while the black outline and hard offset shadow stay black (black x any = black).
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- hard offset shadow -->
+    <item android:left="3dp" android:top="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF000000" />
+            <corners android:radius="7dp" />
+        </shape>
+    </item>
+    <!-- key face: tintable fill + black outline -->
+    <item android:right="3dp" android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <stroke android:width="2dp" android:color="#FF000000" />
+            <corners android:radius="7dp" />
+        </shape>
+    </item>
+</layer-list>

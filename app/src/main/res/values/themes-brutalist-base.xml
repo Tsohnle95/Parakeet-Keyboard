@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Neo-brutalist keyboard style: chunky black-outlined keys with a hard offset shadow.
+    Parents on the LXX/Material style and only swaps the key backgrounds + typeface.
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+    <style name="KeyboardTheme.Brutalist_Base" parent="KeyboardTheme.LXX_Base">
+        <item name="keyboardStyle">@style/Keyboard.Brutalist_Base</item>
+        <item name="keyboardViewStyle">@style/KeyboardView.Brutalist_Base</item>
+        <item name="mainKeyboardViewStyle">@style/MainKeyboardView.Brutalist_Base</item>
+    </style>
+
+    <style name="Keyboard.Brutalist_Base" parent="Keyboard">
+        <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
+        <item name="themeId">BrutalistBase</item>
+    </style>
+
+    <style name="KeyboardView.Brutalist_Base" parent="KeyboardView.LXX_Base">
+        <item name="keyBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="functionalKeyBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="spacebarBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="spacebarNoBorderBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="keyTypeface">bold</item>
+    </style>
+
+    <style name="MainKeyboardView.Brutalist_Base" parent="MainKeyboardView.LXX_Base">
+        <item name="keyBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="functionalKeyBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="spacebarBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="spacebarNoBorderBackground">@drawable/btn_keyboard_key_brutalist</item>
+        <item name="keyTypeface">bold</item>
+    </style>
+</resources>
