@@ -6,13 +6,20 @@
 package helium314.keyboard.latin.suggestions
 
 import android.annotation.SuppressLint
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.Matrix
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -57,6 +64,7 @@ import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
 import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.getStringResourceOrName
+import helium314.keyboard.latin.utils.isBrightColor
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.removeFirst
 import helium314.keyboard.latin.utils.removePinnedKey
@@ -165,12 +173,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val button = createToolbarKey(context, key)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
+            if (key == ToolbarKey.VOICE) applyVoiceKeyIdle(button)
             toolbar.addView(button)
         }
         for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
             val button = createToolbarKey(context, pinnedKey)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
+            if (pinnedKey == ToolbarKey.VOICE) applyVoiceKeyIdle(button)
             pinnedKeys.addView(button)
             val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
             if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
@@ -543,6 +553,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.layoutParams = original.layoutParams
         copy.isActivated = original.isActivated
         setupKey(copy, Settings.getValues().mColors)
+        if (pinnedKey == ToolbarKey.VOICE) applyVoiceKeyIdle(copy)
         pinnedKeys.addView(copy)
     }
 
@@ -556,11 +567,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     // ---- Parakeet in-keyboard dictation (see helium314.keyboard.parakeet) ----
 
-    private val parakeetStopIcon: Drawable? by lazy { ContextCompat.getDrawable(context, R.drawable.ic_parakeet_stop) }
-    private val parakeetPulses = HashMap<ImageButton, ObjectAnimator>()
+    /** Galaxy purple used only for the aura surrounding the theme-colored stop icon. */
+    private val parakeetPurple = 0xFF8B5CF6.toInt()
+    private val parakeetPulses = HashMap<ImageButton, ValueAnimator>()
     private val parakeetOriginalBackgrounds = HashMap<ImageButton, Drawable?>()
-    private val parakeetOriginalTints = HashMap<ImageButton, ColorStateList?>()
-    private val parakeetRecordingTint = ColorStateList.valueOf(0xFFE5484D.toInt())
 
     init {
         // keep suggestion text clear of the pinned voice key
@@ -571,40 +581,112 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         setVoiceKeysRecording(state == ParakeetVoiceController.State.LISTENING)
     }
 
-    private fun setVoiceKeysRecording(recording: Boolean) {
-        forEachVoiceKey { key ->
-            if (recording) {
-                if (!parakeetPulses.containsKey(key)) {
-                    parakeetOriginalBackgrounds[key] = key.background
-                    parakeetOriginalTints[key] = key.imageTintList
-                    key.setImageDrawable(parakeetStopIcon)
-                    key.imageTintList = parakeetRecordingTint
-                    key.background = createParakeetGlow()
-                    key.contentDescription = context.getString(R.string.parakeet_stop_description)
-                    parakeetPulses[key] = ObjectAnimator.ofFloat(key, View.ALPHA, 1f, 0.35f).apply {
-                        duration = 500
-                        repeatMode = ValueAnimator.REVERSE
-                        repeatCount = ValueAnimator.INFINITE
-                        start()
-                    }
-                }
-            } else {
-                parakeetPulses.remove(key)?.cancel()
-                key.alpha = 1f
-                key.imageTintList = parakeetOriginalTints.remove(key)
-                key.background = parakeetOriginalBackgrounds.remove(key)
-                key.setImageDrawable(KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context))
-                key.contentDescription = ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
-            }
+    /**
+     * The voice key is the headline feature, so keep it prominent: a chunky icon painted in the
+     * theme's action colour, which in the neo-brutalist palette is the same orange as the enter key.
+     */
+    private fun applyVoiceKeyIdle(key: ImageButton) {
+        key.layoutParams = LinearLayout.LayoutParams(key.layoutParams as LinearLayout.LayoutParams).apply {
+            width = maxOf(width, 44.dpToPx(resources))
         }
+        key.setImageDrawable(parakeetIcon(R.drawable.ic_parakeet_mic))
+        key.imageTintList = parakeetActionTint()
+        key.contentDescription = ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
     }
 
-    private fun createParakeetGlow(): Drawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        gradientType = GradientDrawable.RADIAL_GRADIENT
-        colors = intArrayOf(0x59E5484D, Color.TRANSPARENT)
-        gradientRadius = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height) / 1.5f
+    private fun parakeetActionTint(): ColorStateList {
+        val colors = Settings.getValues().mColors
+        val accent = colors.get(ColorType.ACTION_KEY_BACKGROUND)
+        val tint = if (isBrightColor(accent)) colors.get(ColorType.KEY_TEXT) else accent
+        return ColorStateList.valueOf(tint)
     }
+
+    private fun setVoiceKeysRecording(recording: Boolean) {
+        forEachVoiceKey { key -> if (recording) startParakeetRecording(key) else stopParakeetRecording(key) }
+    }
+
+    private fun startParakeetRecording(key: ImageButton) {
+        if (parakeetPulses.containsKey(key)) return
+        parakeetOriginalBackgrounds[key] = key.background
+        key.setImageDrawable(parakeetIcon(R.drawable.ic_parakeet_stop))
+        key.imageTintList = parakeetActionTint()
+        val glow = createParakeetGlow()
+        key.background = glow
+        key.contentDescription = context.getString(R.string.parakeet_stop_description)
+        parakeetPulses[key] = createParakeetPulse(key, glow).apply { start() }
+    }
+
+    private fun stopParakeetRecording(key: ImageButton) {
+        parakeetPulses.remove(key)?.cancel()
+        key.alpha = 1f
+        parakeetOriginalBackgrounds.remove(key)?.let { key.background = it }
+        applyVoiceKeyIdle(key)
+    }
+
+    /** Filled, feathered aura swells outward without separated wave outlines. */
+    private inner class ParakeetWaveDrawable : Drawable() {
+        var phase = 0f
+        private val wavePath = Path()
+        private val gradientMatrix = Matrix()
+        private val auraGradient = RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(0xD08B5CF6.toInt(), 0xB08B5CF6.toInt(), 0x708B5CF6, 0x008B5CF6),
+            floatArrayOf(0f, 0.65f, 0.85f, 1f), Shader.TileMode.CLAMP
+        )
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = auraGradient
+        }
+
+        override fun draw(canvas: Canvas) {
+            val density = resources.displayMetrics.density
+            val outerRadius = bounds.height() / 2f
+            val innerRadius = 16f * density
+            // Overlapping filled blooms keep the aura continuous as each surge fades away.
+            for (wave in 0..1) {
+                val progress = (phase + wave * 0.5f) % 1f
+                val expansion = 1f - (1f - progress) * (1f - progress)
+                val radius = innerRadius + (outerRadius - innerRadius).coerceAtLeast(0f) * expansion
+                wavePath.rewind()
+                for (point in 0..96) {
+                    val angle = point * Math.PI * 2 / 96
+                    val ripple = (kotlin.math.sin(angle * 3 + phase * Math.PI * 2 + wave) * 0.65 +
+                        kotlin.math.sin(angle * 5 - phase * Math.PI * 2) * 0.35).toFloat()
+                    val distance = radius * (0.94f + 0.06f * ripple)
+                    val x = bounds.exactCenterX() + distance * kotlin.math.cos(angle).toFloat()
+                    val y = bounds.exactCenterY() + distance * kotlin.math.sin(angle).toFloat()
+                    if (point == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                }
+                wavePath.close()
+                gradientMatrix.setScale(radius, radius)
+                gradientMatrix.postTranslate(bounds.exactCenterX(), bounds.exactCenterY())
+                auraGradient.setLocalMatrix(gradientMatrix)
+                paint.alpha = (255 * kotlin.math.sin(Math.PI * progress).toFloat().let { kotlin.math.sqrt(it.coerceAtLeast(0f)) }).toInt()
+                canvas.drawPath(wavePath, paint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) { }
+        override fun setColorFilter(colorFilter: ColorFilter?) { }
+        @Deprecated("Deprecated in Android")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    private fun createParakeetGlow() = ParakeetWaveDrawable()
+
+    private fun createParakeetPulse(key: ImageButton, glow: ParakeetWaveDrawable): ValueAnimator =
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1500
+            interpolator = android.view.animation.LinearInterpolator()
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animator ->
+                glow.phase = animator.animatedValue as Float
+                glow.invalidateSelf()
+                key.invalidate()
+            }
+        }
+
+    private fun parakeetIcon(resId: Int): Drawable? = ContextCompat.getDrawable(context, resId)?.mutate()
 
     private fun forEachVoiceKey(action: (ImageButton) -> Unit) {
         toolbar.findViewWithTag<ImageButton>(ToolbarKey.VOICE)?.let(action)
