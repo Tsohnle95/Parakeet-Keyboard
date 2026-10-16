@@ -11,29 +11,28 @@ import helium314.keyboard.latin.R
 /**
  * Connects the keyboard's voice key to the in-process Parakeet dictation pipeline.
  *
- * Called from LatinIME: a returned `false` means "not handled", and the caller falls back
- * to the system-provided voice input (switchToShortcutIme).
+ * The voice key belongs to Parakeet even when dictation cannot start. Never hand it to
+ * another shortcut IME, whose behavior and media capture are outside this keyboard.
  */
 object ParakeetIntegration {
     private const val TAG = "ParakeetDBG"
 
     @JvmStatic
-    fun onVoiceKeyPressed(ime: LatinIME): Boolean {
+    fun onVoiceKeyPressed(ime: LatinIME) {
         val context = ime.applicationContext
         android.util.Log.d(TAG, "voice key pressed; state=${ParakeetVoiceController.state}")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            android.util.Log.d(TAG, "no permission -> fallback")
+            android.util.Log.d(TAG, "no microphone permission")
             Toast.makeText(ime, ime.getString(R.string.parakeet_no_permission), Toast.LENGTH_SHORT).show()
-            return false
+            return
         }
         if (!ParakeetModelManager.isModelReady(context)) {
-            android.util.Log.d(TAG, "model missing -> fallback")
+            android.util.Log.d(TAG, "model missing")
             Toast.makeText(ime, ime.getString(R.string.parakeet_no_model), Toast.LENGTH_SHORT).show()
-            return false
+            return
         }
         android.util.Log.d(TAG, "toggling controller")
         ParakeetVoiceController.toggle(context, listener(ime))
-        return true
     }
 
     /** Recording must never survive the input view going away. */

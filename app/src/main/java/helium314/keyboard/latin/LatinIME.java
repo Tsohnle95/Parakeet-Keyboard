@@ -1431,10 +1431,8 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            if (ParakeetIntegration.onVoiceKeyPressed(this)) {
-                return;
-            }
-            mRichImm.switchToShortcutIme(this);
+            ParakeetIntegration.onVoiceKeyPressed(this);
+            return;
         }
         final InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,

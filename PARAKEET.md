@@ -26,8 +26,8 @@ Existing HeliBoard features (autocorrect, suggestions, dictionaries, themes, lay
 - Tap it again (or wait for the 60 s cap) -> transcribe -> text is inserted at the cursor
   (committed with a trailing space).
 - Recording is cancelled automatically if the input view closes (app switch, keyboard switch).
-- If the mic permission is missing or the model isn't installed, the key falls back to the
-  stock behavior (`switchToShortcutIme`) and shows a toast.
+- If the mic permission is missing or the model isn't installed, the key shows a toast and
+  stays in the keyboard. It never launches a system shortcut IME.
 - Errors (e.g. no speech detected) surface as toasts, never as text in the suggestion strip.
 
 ## Verified on the phone (2026-10-12)
