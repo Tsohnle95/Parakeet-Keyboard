@@ -1,71 +1,57 @@
 # Parakeet Keyboard
 
-A personal fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) with **on-device
-Parakeet TDT dictation** built directly into the keyboard.
+Could I put a whole speech-to-text model in the keyboard on my phone and dictate a message in airplane mode?
 
-Tap the mic key in the suggestion strip → the key itself becomes a **pulsing red stop
-button** and records. Tap it again → your words are transcribed fully offline (NVIDIA
-Parakeet TDT 0.6b via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)) and inserted at
-the cursor. No popup, no full-screen takeover, nothing leaves the phone.
+Turns out I could. The compressed model takes up about 630 MB, which is still pretty wild to me considering what it can do entirely on my phone.
+
+I started with [HeliBoard](https://github.com/HeliBorg/HeliBoard) because I already liked how much I could change about the keyboard. I hooked the microphone key up to NVIDIA’s Parakeet TDT model using [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 <p align="center">
-  <img src="docs/img/recording-red-glow.png" alt="recording state: red stop button with glow" width="420">
+  <img src="docs/img/recording-red-glow.png" width="420" alt="The microphone has turned into a glowing red stop button above the keys">
+  <br>
+  <img src="docs/img/transcribed-result.png" width="330" alt="An Android test field showing the words Parakeet typed after dictation">
 </p>
 
-## What you get
+## From talking to typing
 
-- **Everything a keyboard needs** — typing, autocorrect, suggestions, dictionaries, themes,
-  layouts: all inherited from upstream HeliBoard (see its
-  [README](https://github.com/HeliBorg/HeliBoard) and [docs](layouts.md)).
-- **In-keyboard dictation** — the Parakeet mic lives in the suggestion strip next to the
-  suggestions. The recording indicator *is* the mic button:
-  - idle: normal mic
-  - recording: red stop square + pulsing red glow
-  - errors (no speech, no model, no permission): plain toasts, never text in the strip
-- **Fully offline recognition** — Parakeet TDT 0.6b int8, ~632 MB model, 60-second max per
-  dictation (model warm decode ≈ 2 s for ~8 s of speech on a Galaxy S20 FE).
+Tap the mic beside the word suggestions and start talking. Tap the red stop button and your words appear wherever your cursor is. I even have it add a space at the end so I can carry on typing.
 
-## Fork delta (what changed vs upstream)
+I originally put a timer where my suggestions usually go. It took up more room than I wanted, so now the button itself tells me when I’m recording.
 
-| Change | Where |
-|---|---|
-| Voice key runs Parakeet in-process instead of switching to a system voice IME | `latin/LatinIME.java` (`onEvent`), `helium314/keyboard/parakeet/` |
-| Mic key morphs into pulsing red stop button while recording | `latin/suggestions/SuggestionStripView.kt` |
-| Mic key always visible (no "shortcut IME configured" gate) and pinned by default | `latin/InputAttributes.java`, `latin/utils/ToolbarUtils.kt` |
-| Suggestion truncation uses trailing `…` (Gboard-style) | `latin/suggestions/SuggestionStripLayoutHelper.java` |
-| sherpa-onnx 1.13.8 AAR + `RECORD_AUDIO`/`INTERNET` permissions | `app/build.gradle.kts`, `app/libs/`, `AndroidManifest.xml` |
-| App id `com.parakeet.keyboard`, label "Parakeet Keyboard" | `app/build.gradle.kts`, strings |
+Each recording can last up to a minute. Dismiss the keyboard to scrap one. Once the model is installed, the recording and transcription stay on your phone.
 
-See [`PARAKEET.md`](PARAKEET.md) for the full write-up, model setup and verification notes.
+[Watch the dictation demo](https://tsohnle95.github.io/parakeet-keyboard.html)
 
-## Model setup
+## Try it on Android
 
-The keyboard expects the model in its app data:
-
-```
-<data>/files/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/{encoder,decoder,joiner}.int8.onnx, tokens.txt
-<data>/files/models/silero_vad.onnx
-```
-
-Download source (same files the model manager expects):
-`https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8` plus
-`silero_vad.onnx` from the k2-fsa sherpa-onnx release assets. On a debug build these can be
-pushed with `adb` + `run-as` (debuggable), see `PARAKEET.md`.
-
-## Build
+This version takes a little setup. You’ll need **JDK 21**, **Android SDK 37**, **NDK 28.0.13004108** and **adb**. Connect a phone with USB debugging enabled. From the repo root, build and install the debug keyboard.
 
 ```sh
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ./gradlew :app:assembleDebugNoMinify
-# APK: app/build/outputs/apk/debugNoMinify/HeliBoard_4.2-debugNoMinify.apk
+adb install -r app/build/outputs/apk/debugNoMinify/*.apk
 ```
 
-Needs Android SDK 37, NDK 28.0.13004108, and network access for Gradle on first run.
-The sherpa-onnx AAR is committed under `app/libs/`.
+The speech model is a separate download. Save these five files together in one folder on your computer.
 
-## License
+- From [Parakeet TDT 0.6B v2 int8](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/tree/main), get `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`.
+- Download [silero_vad.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) for voice detection.
 
-GPL-3.0-only, same as upstream HeliBoard (© Helium314 and contributors, based on AOSP
-LatinIME). This fork keeps the license and upstream attribution; modifications are
-documented in `PARAKEET.md`. sherpa-onnx is Apache-2.0; Parakeet model weights are by NVIDIA
-(CC-BY-4.0).
+Open a terminal in that folder. These commands use the debug build’s app ID to copy the files into the keyboard’s own storage.
+
+```sh
+app=com.parakeet.keyboard.debug
+model=files/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+adb shell run-as "$app" mkdir -p "$model"
+for file in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+  adb shell -T "run-as $app sh -c 'cat > $model/$file'" < "$file"
+done
+adb shell -T "run-as $app sh -c 'cat > files/models/silero_vad.onnx'" < silero_vad.onnx
+```
+
+Enable **Parakeet Keyboard** in Android’s keyboard settings, select it as your input method and allow microphone access in the app permissions. Open a text field and try a short sentence. The first one takes a little longer while the model loads.
+
+[Implementation notes and device tests](PARAKEET.md) · [HeliBoard layouts](layouts.md)
+
+## Licence
+
+This fork keeps HeliBoard’s GPL-3.0-only licence. Credit to Helium314 and the HeliBoard contributors, building on AOSP LatinIME. [My changes](PARAKEET.md) use sherpa-onnx (Apache 2.0) and NVIDIA’s Parakeet model weights (CC BY 4.0).
